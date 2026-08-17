@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ilog.rules.studio.model.base:VariableSet xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:ilog.rules.studio.model.base="http://ilog.rules.studio/model/base.ecore">
+  <name>variables</name>
+  <uuid>349182c8-55c8-5ee6-bddf-8228e4840c9f</uuid>
+  <variables name="patientAssessment" type="com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment" initialValue="" verbalization="the patientAssessment"/>
+  <variables name="dialysisDecision" type="com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision" initialValue="" verbalization="the dialysisDecision"/>
+</ilog.rules.studio.model.base:VariableSet>

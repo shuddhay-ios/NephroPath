@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ilog.rules.studio.model.brl:ActionRule xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:ilog.rules.studio.model.brl="http://ilog.rules.studio/model/brl.ecore">
+  <name>Determine PD Candidacy</name>
+  <uuid>567cd4d2-4168-5c5b-9ca2-c1889a069715</uuid>
+  <locale>en_US</locale>
+  <definition><![CDATA[if 'the response' is approved and the recommended modality of 'the response' is null and 'the request' has abdominal contraindication is false and the home is suitable for PD for 'the request' and ('the request' has a caregiver or 'the request' has dexterity) then set the recommended modality of 'the response' to PD]]></definition>
+</ilog.rules.studio.model.brl:ActionRule>

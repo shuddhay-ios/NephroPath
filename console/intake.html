@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Intake · NephroPath</title>
+<style>
+  :root {
+    --void: #04060a;
+    --fg: #e9f1f4;
+    --muted: #8195a1;
+    --dim: #55646f;
+    --line: rgba(120, 190, 200, .16);
+    --glass: rgba(10, 22, 28, .6);
+    --field: rgba(6, 14, 19, .8);
+    --cyan: #57d6cd;
+    --good: #5fd39a;
+    --warn: #e0a458;
+    --bad: #e5717f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--void); color: var(--fg);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  .mono  { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; }
+
+  #wash {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(80vh 80vh at 12% 30%, rgba(40, 160, 175, .13), transparent 62%),
+      radial-gradient(70vh 70vh at 88% 78%, rgba(120, 70, 170, .11), transparent 60%);
+  }
+
+  #app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+
+  /* ---- masthead ---- */
+  header#top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 34px 18px; flex: none;
+  }
+  #brand { display: flex; align-items: baseline; gap: 11px; }
+  #brand .mark { font-size: 25px; line-height: 1; }
+  #brand h1 { font-size: 24px; margin: 0; font-weight: 600; letter-spacing: .01em; }
+  #brand .sub {
+    font-size: 9.5px; letter-spacing: .26em; color: var(--dim);
+    text-transform: uppercase; margin-left: 2px;
+  }
+  .pill {
+    font-size: 11px; letter-spacing: .11em; text-transform: uppercase;
+    padding: 7px 15px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--glass); color: var(--muted); backdrop-filter: blur(14px);
+    cursor: pointer; transition: color .25s, border-color .25s; text-decoration: none;
+  }
+  .pill:hover { color: var(--fg); border-color: rgba(150, 220, 225, .5); }
+
+  /* ---- the three columns fill the width ---- */
+  main {
+    flex: 1; min-height: 0; display: grid; gap: 18px;
+    grid-template-columns: 1fr 1fr 1fr; padding: 0 34px 26px;
+  }
+  section.col {
+    border: 1px solid var(--line); border-radius: 14px; background: var(--glass);
+    backdrop-filter: blur(18px); box-shadow: 0 20px 55px rgba(0,0,0,.45);
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  section.col > header {
+    padding: 15px 20px 13px; border-bottom: 1px solid var(--line); flex: none;
+  }
+  .step {
+    font-size: 9.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--cyan);
+  }
+  .step b { color: var(--dim); font-weight: 400; margin-right: 7px; }
+  .lede { font-size: 12px; color: var(--dim); margin: 5px 0 0; }
+  .col > .body { padding: 18px 20px; overflow-y: auto; min-height: 0; flex: 1; }
+  .body::-webkit-scrollbar { width: 6px; }
+  .body::-webkit-scrollbar-thumb { background: rgba(120,190,200,.2); border-radius: 3px; }
+
+  .group { font-size: 9.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--dim); margin: 22px 0 11px; }
+  .group:first-child { margin-top: 0; }
+
+  /* ---- drop zone ---- */
+  #drop {
+    border: 1.5px dashed rgba(120, 190, 200, .3); border-radius: 12px;
+    padding: 30px 18px; text-align: center; cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  #drop:hover, #drop.over { border-color: var(--cyan); background: rgba(87, 214, 205, .05); }
+  #drop .icon { font-size: 26px; opacity: .75; }
+  #drop .t { font-size: 13px; margin-top: 9px; }
+  #drop .s { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  #drop.has .t { color: var(--cyan); }
+
+  #status { font-size: 12px; line-height: 1.55; margin-top: 14px; padding: 11px 13px; border-radius: 9px; display: none; }
+  #status.show { display: block; }
+  #status.ok   { background: rgba(95,211,154,.07); border: 1px solid rgba(95,211,154,.28); color: #a5e8c6; }
+  #status.warn { background: rgba(224,164,88,.07); border: 1px solid rgba(224,164,88,.3); color: #f0c68f; }
+  #status.bad  { background: rgba(229,113,127,.07); border: 1px solid rgba(229,113,127,.3); color: #f0a8b1; }
+
+  /* ---- fields ---- */
+  label.f { display: block; margin-bottom: 12px; }
+  label.f .n {
+    display: block; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 5px;
+  }
+  label.f .n em { color: var(--cyan); font-style: normal; letter-spacing: 0; text-transform: none; }
+  input[type=text], input[type=number] {
+    width: 100%; padding: 9px 12px; border-radius: 8px; font-size: 13.5px;
+    background: var(--field); border: 1px solid var(--line); color: var(--fg);
+    font-family: inherit; outline: none; transition: border-color .18s;
+  }
+  input:focus { border-color: rgba(87, 214, 205, .6); }
+  input::placeholder { color: #3d4a54; }
+  input.key { font-size: 17px; padding: 11px 12px; font-variant-numeric: tabular-nums; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ---- toggles read faster than checkboxes in a list this long ---- */
+  .tog {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 0; border-bottom: 1px solid rgba(120,190,200,.07); cursor: pointer;
+    font-size: 13px; user-select: none;
+  }
+  .tog:last-of-type { border-bottom: none; }
+  .tog .sw {
+    flex: none; width: 38px; height: 21px; border-radius: 999px; position: relative;
+    background: rgba(255,255,255,.07); border: 1px solid var(--line); transition: background .2s, border-color .2s;
+  }
+  .tog .sw::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px;
+    border-radius: 50%; background: #63737f; transition: transform .2s, background .2s;
+  }
+  .tog.on .sw { background: rgba(87,214,205,.24); border-color: rgba(87,214,205,.55); }
+  .tog.on .sw::after { transform: translateX(17px); background: var(--cyan); }
+  .tog .lbl small { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
+
+  .seg { display: flex; gap: 6px; }
+  .seg button {
+    flex: 1; padding: 9px 0; border-radius: 8px; font-size: 12px; cursor: pointer;
+    background: var(--field); border: 1px solid var(--line); color: var(--muted);
+    font-family: inherit; transition: all .18s;
+  }
+  .seg button:hover { color: var(--fg); }
+  .seg button.on { background: rgba(87,214,205,.14); border-color: rgba(87,214,205,.5); color: var(--cyan); }
+
+  /* ---- decision ---- */
+  #run {
+    width: 100%; padding: 14px; border-radius: 10px; cursor: pointer; color: var(--fg);
+    font-family: inherit; font-size: 11.5px; letter-spacing: .18em; text-transform: uppercase;
+    border: 1px solid rgba(87,214,205,.4); background: rgba(10,30,34,.75);
+    transition: border-color .2s, box-shadow .2s, transform .1s;
+  }
+  #run:hover:not(:disabled) { border-color: var(--cyan); box-shadow: 0 0 26px rgba(87,214,205,.22); }
+  #run:active:not(:disabled) { transform: scale(.99); }
+  #run:disabled { opacity: .45; cursor: not-allowed; }
+
+  #verdict { margin-top: 22px; }
+  .await { color: var(--dim); font-size: 12.5px; line-height: 1.65; }
+  .modality { font-size: 34px; line-height: 1.1; margin: 0 0 8px; }
+  .vbar { padding-left: 15px; border-left: 3px solid var(--dim); }
+  .vbar.eligible { border-color: var(--good); } .vbar.eligible .modality { color: var(--good); }
+  .vbar.monitor  { border-color: var(--warn); } .vbar.monitor  .modality { color: var(--warn); }
+  .vbar.rejected { border-color: var(--bad);  } .vbar.rejected .modality { color: var(--bad); }
+  .vsub { font-size: 13px; color: var(--muted); line-height: 1.55; }
+  .flag {
+    margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5;
+    background: rgba(224,164,88,.08); border: 1px solid rgba(224,164,88,.3); color: #f0c68f;
+  }
+  .filed {
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--dim); line-height: 1.6;
+  }
+  .filed a { color: var(--cyan); text-decoration: none; }
+  .filed a:hover { text-decoration: underline; }
+
+  @media (max-width: 1080px) {
+    main { grid-template-columns: 1fr 1fr; }
+    #c3 { grid-column: span 2; }
+  }
+</style>
+</head>
+<body>
+
+<div id="wash"></div>
+
+<div id="app">
+  <header id="top">
+    <div id="brand">
+      <span class="mark">🫘</span>
+      <h1 class="serif">NephroPath</h1>
+      <span class="sub mono">Intake</span>
+    </div>
+    <a class="pill" href="/">Doctor's console ↗</a>
+  </header>
+
+  <main>
+    <!-- 01 -->
+    <section class="col">
+      <header>
+        <div class="step mono"><b>01</b>Lab report</div>
+        <p class="lede">Read it, then correct anything misread.</p>
+      </header>
+      <div class="body">
+        <div id="drop">
+          <div class="icon">📄</div>
+          <div class="t">Drop a PDF, or click to choose</div>
+          <div class="s">Nothing leaves this machine</div>
+          <input type="file" id="file" accept="application/pdf" hidden />
+        </div>
+        <div id="status"></div>
+
+        <div class="group">Confirm</div>
+        <label class="f"><span class="n">Patient</span><input type="text" id="patient_name" /></label>
+        <label class="f"><span class="n">Record no.</span><input type="text" id="mrn" /></label>
+        <label class="f">
+          <span class="n">eGFR <em>— drives the decision</em></span>
+          <input type="number" step="any" id="egfr" class="key" />
+        </label>
+        <div class="pair">
+          <label class="f"><span class="n">Creatinine</span><input type="number" step="any" id="creatinine" /></label>
+          <label class="f"><span class="n">Potassium</span><input type="number" step="any" id="potassium" /></label>
+        </div>
+        <div class="pair">
+          <label class="f"><span class="n">HbA1c</span><input type="number" step="any" id="hba1c" /></label>
+          <label class="f"><span class="n">Hemoglobin</span><input type="number" step="any" id="hemoglobin" /></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 -->
+    <section class="col">
+      <header>
+        <div class="step mono"><b>02</b>Assessment</div>
+        <p class="lede">The lab cannot answer these.</p>
+      </header>
+      <div class="body">
+        <div class="group">Clinical &amp; home</div>
+        <div class="tog" data-k="symptoms"><span class="lbl">Uremic symptoms<small>fatigue, nausea</small></span><span class="sw"></span></div>
+        <div class="tog" data-k="abdominal_contraindication"><span class="lbl">Abdominal contraindication<small>rules out PD</small></span><span class="sw"></span></div>
+        <div class="tog" data-k="home_suitable_for_pd"><span class="lbl">Home suits PD</span><span class="sw"></span></div>
+        <div class="tog" data-k="home_suitable_for_hhd"><span class="lbl">Home suits HHD</span><span class="sw"></span></div>
+        <div class="tog" data-k="caregiver"><span class="lbl">Caregiver available</span><span class="sw"></span></div>
+        <div class="tog" data-k="dexterity"><span class="lbl">Adequate dexterity</span><span class="sw"></span></div>
+
+        <div class="group">Stated preference</div>
+        <div class="seg" id="pref">
+          <button data-v="" class="on">None</button>
+          <button data-v="PD">PD</button>
+          <button data-v="HHD">HHD</button>
+          <button data-v="ICHD">ICHD</button>
+        </div>
+
+        <div class="group">History · not used by the engine</div>
+        <label class="f"><span class="n">Past surgeries</span><input type="text" id="past_surgeries" placeholder="appendectomy 2010" /></label>
+        <label class="f"><span class="n">Cardiac</span><input type="text" id="cardiac_history" placeholder="coronary stent 2019" /></label>
+        <label class="f"><span class="n">Blood pressure</span><input type="text" id="blood_pressure" placeholder="148/92" /></label>
+        <div class="tog" data-k="diabetes"><span class="lbl">Diabetes</span><span class="sw"></span></div>
+      </div>
+    </section>
+
+    <!-- 03 -->
+    <section class="col" id="c3">
+      <header>
+        <div class="step mono"><b>03</b>Decision</div>
+        <p class="lede">From the rule engine. Not an AI.</p>
+      </header>
+      <div class="body">
+        <button id="run">Run decision engine</button>
+        <div id="verdict">
+          <p class="await">
+            Confirm an eGFR and the assessment, then run the engine.<br /><br />
+            The engine is deterministic — the same inputs always give the same
+            answer, and every rule behind it can be read and governed by a
+            clinician. The decision itself stays with the doctor.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[<>&]/g, (c) => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+
+const MODALITY = {
+  PD: 'Peritoneal Dialysis',
+  HHD: 'Home Hemodialysis',
+  ICHD: 'In-Centre Hemodialysis',
+  NONE: 'No dialysis indicated',
+};
+
+const state = { report_text: null, filename: null, preference: '' };
+
+// ---- toggles & segmented control ----
+document.querySelectorAll('.tog').forEach((el) => {
+  el.onclick = () => el.classList.toggle('on');
+});
+$('pref').querySelectorAll('button').forEach((b) => {
+  b.onclick = () => {
+    $('pref').querySelectorAll('button').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    state.preference = b.dataset.v;
+  };
+});
+const toggled = (k) => document.querySelector(`.tog[data-k="${k}"]`).classList.contains('on');
+
+// ---- upload ----
+const drop = $('drop'), fileInput = $('file');
+drop.onclick = () => fileInput.click();
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = (e) => {
+  e.preventDefault(); drop.classList.remove('over');
+  if (e.dataTransfer.files[0]) readReport(e.dataTransfer.files[0]);
+};
+fileInput.onchange = () => { if (fileInput.files[0]) readReport(fileInput.files[0]); };
+
+function setStatus(kind, html) {
+  const el = $('status');
+  el.className = 'show ' + kind;
+  el.innerHTML = html;
+}
+
+async function readReport(file) {
+  drop.classList.add('has');
+  drop.querySelector('.t').textContent = file.name;
+  drop.querySelector('.s').textContent = 'reading…';
+  setStatus('', '');
+  $('status').className = '';
+
+  const body = new FormData();
+  body.append('file', file);
+  try {
+    const r = await fetch('/api/intake/read', { method: 'POST', body });
+    const d = await r.json();
+    state.report_text = d.report_text || null;
+    state.filename = d.filename || file.name;
+
+    if (!d.ok) {
+      drop.querySelector('.s').textContent = 'could not read it';
+      setStatus('bad', `<b>Could not read it.</b> ${esc(d.error || 'unknown error')}`);
+      return;
+    }
+
+    const v = d.values;
+    for (const k of ['patient_name','mrn','egfr','creatinine','potassium','hba1c','hemoglobin']) {
+      $(k).value = v[k] ?? '';
+    }
+    drop.querySelector('.s').textContent = 'read — confirm the values below';
+
+    if (d.unverified && d.unverified.length) {
+      setStatus('warn',
+        `<b>Not found on the report: ${esc(d.unverified.join(', '))}.</b> ` +
+        'Check these against the PDF — correct or clear them.');
+    } else {
+      setStatus('ok', '<b>Every value appears on the report.</b> Confirm the rows are right.');
+    }
+  } catch (err) {
+    drop.querySelector('.s').textContent = 'upload failed';
+    setStatus('bad', `<b>Upload failed.</b> ${esc(err)}`);
+  }
+}
+
+// ---- decide ----
+const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
+const str = (id) => $(id).value.trim() || null;
+
+$('run').onclick = async () => {
+  const button = $('run');
+
+  // Caught here as well as on the server, so the answer is immediate and points
+  // at the field to fix rather than arriving as an error after a round trip.
+  if (!str('patient_name') && !str('mrn')) {
+    $('verdict').innerHTML =
+      '<p class="await"><b>Who is this case for?</b><br />Read a lab report, or type a patient ' +
+      'name or record number. A case cannot be filed without one.</p>';
+    $('patient_name').focus();
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'running…';
+  try {
+    const r = await fetch('/api/intake/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        patient_name: str('patient_name'),
+        mrn: str('mrn'),
+        lab_values: {
+          'creatinine (mg/dL)': num('creatinine'),
+          'potassium (mmol/L)': num('potassium'),
+          'HbA1c (%)': num('hba1c'),
+          'hemoglobin (g/dL)': num('hemoglobin'),
+        },
+        assessment: {
+          egfr: num('egfr'),
+          symptoms: toggled('symptoms'),
+          abdominal_contraindication: toggled('abdominal_contraindication'),
+          home_suitable_for_pd: toggled('home_suitable_for_pd'),
+          home_suitable_for_hhd: toggled('home_suitable_for_hhd'),
+          caregiver: toggled('caregiver'),
+          dexterity: toggled('dexterity'),
+          preferred_modality: state.preference || null,
+          past_surgeries: str('past_surgeries'),
+          blood_pressure: str('blood_pressure'),
+          cardiac_history: str('cardiac_history'),
+          diabetes: toggled('diabetes'),
+        },
+        report_text: state.report_text,
+        report_filename: state.filename,
+      }),
+    });
+
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      $('verdict').innerHTML =
+        `<p class="await"><b>Engine unavailable.</b><br />${esc(err.detail || r.statusText)}</p>`;
+      return;
+    }
+    renderVerdict(await r.json());
+  } catch (err) {
+    $('verdict').innerHTML = `<p class="await"><b>Could not reach the server.</b><br />${esc(err)}</p>`;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Run decision engine';
+  }
+};
+
+function renderVerdict({ case_id, decision: d }) {
+  const modality = d.recommendedModality || 'NONE';
+  let cls = 'monitor', sub = 'Not currently eligible — continue monitoring.';
+  if (d.approved) {
+    cls = 'eligible';
+    sub = 'Eligible for dialysis.';
+  } else if (d.rejectionReasons && d.rejectionReasons.length) {
+    sub = d.rejectionReasons.join('. ') + '.';
+    cls = /missing|implausible/i.test(d.rejectionReasons[0]) ? 'rejected' : 'monitor';
+  }
+
+  $('verdict').innerHTML = `
+    <div class="vbar ${cls}">
+      <h2 class="modality serif">${esc(MODALITY[modality] || modality)}</h2>
+      <div class="vsub">${esc(sub)}</div>
+      ${d.alternativeModality ? `<div class="vsub" style="margin-top:8px">Next viable option:
+        <b style="color:var(--fg)">${esc(d.alternativeModality)}</b></div>` : ''}
+      ${d.rationale ? `<div class="vsub" style="margin-top:8px">${esc(d.rationale)}</div>` : ''}
+    </div>
+    ${d.requiresEducationSession ? `<div class="flag">Education session flagged — the stated preference
+      differs from the clinical recommendation. The engine keeps the clinical choice.</div>` : ''}
+    <div class="filed">
+      Filed as <span class="mono">${esc(case_id)}</span> — now waiting on the
+      <a href="/">doctor's console</a>, where the decision is made.
+    </div>`;
+}
+</script>
+</body>
+</html>

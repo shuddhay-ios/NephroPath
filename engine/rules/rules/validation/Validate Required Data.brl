@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ilog.rules.studio.model.brl:ActionRule xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:ilog.rules.studio.model.brl="http://ilog.rules.studio/model/brl.ecore">
+  <name>Validate Required Data</name>
+  <uuid>d3b16260-653d-5128-b897-1e516c6c0c47</uuid>
+  <locale>en_US</locale>
+  <definition><![CDATA[if the e gfr of 'the request' is null then reject 'the response' with "Missing e gfr value"]]></definition>
+</ilog.rules.studio.model.brl:ActionRule>

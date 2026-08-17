@@ -1,0 +1,27 @@
+[project]
+name = "nephropath"
+version = "0.1.0"
+description = "Dialysis modality decision support: a deterministic engine, an assistant that explains it, and a clinician who decides."
+readme = "README.md"
+requires-python = ">=3.12"
+
+dependencies = [
+    "langchain>=1.0",
+    "langchain-google-genai>=2",
+    "pydantic>=2.11",
+    "pypdf>=5",
+    "requests>=2.32",
+    "python-dotenv>=1",
+    "fpdf2>=2.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nephropath"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

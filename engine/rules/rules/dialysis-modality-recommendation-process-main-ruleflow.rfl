@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ilog.rules.studio.model.ruleflow:RuleFlow xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:ilog.rules.studio.model.ruleflow="http://ilog.rules.studio/model/ruleflow.ecore">
+  <name>dialysis-modality-recommendation-process-main-ruleflow</name>
+  <uuid>99fb22ee-6a32-55c3-a157-62f427c366e2</uuid>
+  <locale>en_US</locale>
+  <categories>any</categories>
+  <rfModel>
+<Ruleflow xmlns="http://schemas.ilog.com/Rules/7.0/Ruleflow">
+  <Body>
+    <TaskList>
+      <StartTask Identifier="task_0"/>
+      <RuleTask ExecutionMode="Fastpath" ExitCriteria="None" Identifier="validation" Ordering="Default">
+        <RuleList>
+          <Package Name="validation"/>
+        </RuleList>
+      </RuleTask>
+      <RuleTask ExecutionMode="Fastpath" ExitCriteria="None" Identifier="eligibility" Ordering="Default">
+        <RuleList>
+          <Package Name="eligibility"/>
+        </RuleList>
+      </RuleTask>
+      <RuleTask ExecutionMode="Sequential" ExitCriteria="None" Identifier="computation" Ordering="Default">
+        <RuleList>
+          <Package Name="computation"/>
+        </RuleList>
+      </RuleTask>
+      <RuleTask ExecutionMode="Fastpath" ExitCriteria="None" Identifier="post-processing" Ordering="Default">
+        <RuleList>
+          <Package Name="post-processing"/>
+        </RuleList>
+      </RuleTask>
+      <StopTask Identifier="task_1"/>
+    </TaskList>
+    <NodeList>
+      <TaskNode Identifier="node_0" Task="task_0"/>
+      <TaskNode Identifier="node_1" Task="task_1"/>
+      <TaskNode Identifier="node_2" Task="validation"/>
+      <TaskNode Identifier="node_3" Task="eligibility"/>
+      <TaskNode Identifier="node_4" Task="computation"/>
+      <TaskNode Identifier="node_5" Task="post-processing"/>
+    </NodeList>
+    <TransitionList>
+      <Transition Identifier="transition_0" Source="node_0" Target="node_2"/>
+      <Transition Identifier="transition_1" Source="node_2" Target="node_3"/>
+      <Transition Identifier="transition_2" Source="node_3" Target="node_4"/>
+      <Transition Identifier="transition_3" Source="node_4" Target="node_5"/>
+      <Transition Identifier="transition_4" Source="node_5" Target="node_1"/>
+    </TransitionList>
+  </Body>
+  <Resources>
+    <ResourceSet Locale="en_US">
+      <Data Name="node_0#x">150</Data>
+      <Data Name="node_0#y">50</Data>
+      <Data Name="node_0#width">120</Data>
+      <Data Name="node_0#height">40</Data>
+      <Data Name="node_0#name">node_0</Data>
+      <Data Name="node_1#x">150</Data>
+      <Data Name="node_1#y">130</Data>
+      <Data Name="node_1#width">120</Data>
+      <Data Name="node_1#height">40</Data>
+      <Data Name="node_1#name">node_1</Data>
+      <Data Name="node_2#x">150</Data>
+      <Data Name="node_2#y">210</Data>
+      <Data Name="node_2#width">120</Data>
+      <Data Name="node_2#height">40</Data>
+      <Data Name="node_2#name">node_2</Data>
+      <Data Name="node_3#x">150</Data>
+      <Data Name="node_3#y">290</Data>
+      <Data Name="node_3#width">120</Data>
+      <Data Name="node_3#height">40</Data>
+      <Data Name="node_3#name">node_3</Data>
+      <Data Name="node_4#x">150</Data>
+      <Data Name="node_4#y">370</Data>
+      <Data Name="node_4#width">120</Data>
+      <Data Name="node_4#height">40</Data>
+      <Data Name="node_4#name">node_4</Data>
+      <Data Name="node_5#x">150</Data>
+      <Data Name="node_5#y">450</Data>
+      <Data Name="node_5#width">120</Data>
+      <Data Name="node_5#height">40</Data>
+      <Data Name="node_5#name">node_5</Data>
+    </ResourceSet>
+  </Resources>
+  <Properties/>
+</Ruleflow>
+</rfModel>
+</ilog.rules.studio.model.ruleflow:RuleFlow>

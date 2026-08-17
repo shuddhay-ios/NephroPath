@@ -1,0 +1,25 @@
+# Secrets. Never committed, no exceptions — .env.example is the template.
+.env
+.env.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Java build output — recompiled by main.py, no reason to track it.
+engine/**/out/
+engine/**/target/
+engine/**/*.class
+
+# The live case store. Generated at runtime (seed_cases.py or real use); the
+# fixture REPORTS are checked in on purpose, this mutable record of them is not.
+data/cases.json
+
+# Editor/OS noise
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

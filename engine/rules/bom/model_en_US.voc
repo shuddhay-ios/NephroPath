@@ -1,0 +1,48 @@
+# Vocabulary Properties
+uuid = bda41250-e0a7-5ec9-8263-74e81cc44b1a
+
+# com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision#concept.label = dialysis decision
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.approved#phrase.action = make it {approved} that {this} is approved
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.approved#phrase.navigation = {this} is approved
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.messages#phrase.action = set the messages of {this} to {message}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.messages#phrase.navigation = the messages of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.rationale#phrase.action = set the rationale of {this} to {rationale}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.rationale#phrase.navigation = the rationale of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.alternativeModality#phrase.action = set the alternative modality of {this} to {alternative modality}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.alternativeModality#phrase.navigation = the alternative modality of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.recommendedModality#phrase.action = set the recommended modality of {this} to {recommended modality}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.recommendedModality#phrase.navigation = the recommended modality of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.rejectionReasons#phrase.action = set the rejection reasons of {this} to {rejection reason}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.rejectionReasons#phrase.navigation = the rejection reasons of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.requiresEducationSession#phrase.action = make it {requires education session} that {this} is requires education session
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.requiresEducationSession#phrase.navigation = {this} requires education session
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.addRejectionReason(java.lang.String)#phrase.action = add {reason} to the rejection reasons of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.addMessage(java.lang.String)#phrase.action = add {message} to the messages of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.DialysisDecision.reject(java.lang.String)#phrase.action = reject {this} with {reason}
+
+# com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment#concept.label = patient assessment
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.abdominalContraindication#phrase.action = make it {abdominal contraindication} that {this} is abdominal contraindication
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.abdominalContraindication#phrase.navigation = {this} has abdominal contraindication
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.caregiver#phrase.action = make it {caregiver} that {this} is caregiver
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.caregiver#phrase.navigation = {this} has a caregiver
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.dexterity#phrase.action = make it {dexterity} that {this} is dexterity
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.dexterity#phrase.navigation = {this} has dexterity
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.egfr#phrase.action = set the eGFR of {this} to {egfr}
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.egfr#phrase.navigation = the eGFR of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.homeSuitableForHHD#phrase.action = make it {home suitable for hhd} that {this} is home suitable for hhd
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.homeSuitableForHHD#phrase.navigation = the home is suitable for HHD for {this}
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.homeSuitableForPD#phrase.action = make it {home suitable for pd} that {this} is home suitable for pd
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.homeSuitableForPD#phrase.navigation = the home is suitable for PD for {this}
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.preferredModality#phrase.action = set the preferred modality of {this} to {preferred modality}
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.preferredModality#phrase.navigation = the preferred modality of {this}
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.symptoms#phrase.action = make it {symptoms} that {this} is symptoms
+com.rules.xom.dialysismodalityrecommendationprocess.PatientAssessment.symptoms#phrase.navigation = {this} has symptoms
+
+# com.rules.xom.dialysismodalityrecommendationprocess.Modality
+com.rules.xom.dialysismodalityrecommendationprocess.Modality#concept.label = a dialysis modality
+com.rules.xom.dialysismodalityrecommendationprocess.Modality.HHD#instance.label = Home Hemodialysis
+com.rules.xom.dialysismodalityrecommendationprocess.Modality.ICHD#instance.label = In-Center Hemodialysis
+com.rules.xom.dialysismodalityrecommendationprocess.Modality.NONE#instance.label = None
+com.rules.xom.dialysismodalityrecommendationprocess.Modality.PD#instance.label = Peritoneal Dialysis

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ilog.rules.studio.model.brl:ActionRule xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:ilog.rules.studio.model.brl="http://ilog.rules.studio/model/brl.ecore">
+  <name>Final Summary Message</name>
+  <uuid>df575e74-e42e-5a1f-88b8-5f5cba6a8841</uuid>
+  <locale>en_US</locale>
+  <definition><![CDATA[if 'the response' is approved then add "Modality recommendation completed" to the messages of 'the response' else set the recommended modality of 'the response' to NONE and add "Patient is not eligible for dialysis" to the messages of 'the response']]></definition>
+</ilog.rules.studio.model.brl:ActionRule>

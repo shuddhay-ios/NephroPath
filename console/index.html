@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DocBot · NephroPath</title>
+<style>
+  :root {
+    --void: #04060a;
+    --fg: #e9f1f4;
+    --muted: #7d8f9c;
+    --dim: #4d5b66;
+    --line: rgba(120, 190, 200, .16);
+    --glass: rgba(10, 22, 28, .62);
+    --cyan: #57d6cd;
+    --violet: #9d7fd6;
+    --good: #5fd39a;
+    --warn: #e0a458;
+    --bad: #e5717f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--void); color: var(--fg);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+  .mono  { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; }
+
+  /* The scene sits behind everything; panels float over it. */
+  #scene { position: fixed; inset: 0; z-index: 0; }
+  #wash {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(90vh 90vh at 8% 42%, rgba(120, 70, 170, .17), transparent 62%),
+      radial-gradient(80vh 80vh at 96% 62%, rgba(40, 160, 175, .15), transparent 60%),
+      radial-gradient(60vh 40vh at 50% 108%, rgba(0, 0, 0, .8), transparent 70%);
+  }
+
+  .layer { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+  .layer > * { pointer-events: auto; }
+
+  /* ---- masthead ---- */
+  #brand { position: absolute; top: 26px; left: 30px; }
+  #brand h1 { font-size: 25px; margin: 0; font-weight: 600; letter-spacing: .01em; }
+  #brand .sub {
+    font-size: 9.5px; letter-spacing: .26em; color: var(--dim);
+    text-transform: uppercase; margin-top: 5px;
+  }
+
+  #pills { position: absolute; top: 26px; right: 30px; display: flex; gap: 8px; }
+  .pill {
+    font-size: 11px; letter-spacing: .11em; text-transform: uppercase;
+    padding: 7px 15px; border-radius: 999px; cursor: default;
+    border: 1px solid var(--line); background: var(--glass);
+    color: var(--muted); backdrop-filter: blur(14px); white-space: nowrap;
+    display: flex; align-items: center; gap: 7px; transition: color .3s, border-color .3s;
+  }
+  .pill .dot {
+    width: 5px; height: 5px; border-radius: 50%; background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .pill.on { color: var(--cyan); border-color: rgba(87, 214, 205, .42); }
+  .pill.off { color: var(--warn); border-color: rgba(224, 164, 88, .35); }
+  .pill.btn { cursor: pointer; }
+  .pill.btn:hover { color: var(--fg); border-color: rgba(150, 220, 225, .5); }
+
+  /* ---- floating panels ---- */
+  .panel {
+    position: absolute; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--glass); backdrop-filter: blur(18px);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, .5);
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .panel > header {
+    padding: 12px 16px 10px; border-bottom: 1px solid var(--line);
+    font-size: 9.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--dim);
+    display: flex; justify-content: space-between; align-items: center; flex: none;
+  }
+  .panel > .body { padding: 14px 16px; overflow-y: auto; min-height: 0; }
+  .panel .body::-webkit-scrollbar { width: 6px; }
+  .panel .body::-webkit-scrollbar-thumb { background: rgba(120,190,200,.2); border-radius: 3px; }
+
+  /* The left panels share one column rather than being pinned independently to
+     top and bottom. Pinned separately they collide on a short viewport — two
+     panels each claiming 40vh plus the header does not fit in 600px of browser
+     window, and the conversation ends up sitting on top of the case list. */
+  #left-rail {
+    position: absolute; top: 108px; bottom: 30px; left: 30px; width: 264px;
+    display: flex; flex-direction: column; gap: 16px; pointer-events: none;
+  }
+  #left-rail > * { pointer-events: auto; }
+  /* The case list takes what it needs up to half the column; the conversation
+     takes the rest and scrolls inside itself. */
+  #cases   { position: static; flex: 0 1 auto; max-height: 50%; }
+  #talkbox { position: static; flex: 1 1 0; min-height: 120px; }
+  #detail  { top: 108px; right: 30px; bottom: 30px; width: 400px; }
+
+  .empty { color: var(--dim); font-size: 12.5px; line-height: 1.65; margin: 0; }
+
+  /* ---- case list ---- */
+  .case {
+    padding: 9px 11px; border-radius: 8px; cursor: pointer; margin-bottom: 5px;
+    border: 1px solid transparent; transition: background .15s, border-color .15s;
+  }
+  .case:hover { background: rgba(87, 214, 205, .06); border-color: rgba(87,214,205,.2); }
+  .case.active { background: rgba(87, 214, 205, .1); border-color: rgba(87,214,205,.4); }
+  .case .who { font-size: 13px; }
+  .case .meta {
+    font-size: 10px; color: var(--dim); margin-top: 3px;
+    letter-spacing: .09em; text-transform: uppercase;
+  }
+
+  /* ---- detail ---- */
+  .eyebrow { font-size: 9.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--dim); }
+  .patient-name { font-size: 21px; margin: 5px 0 2px; line-height: 1.2; }
+  .verdict { margin: 18px 0; padding-left: 14px; border-left: 2px solid var(--dim); }
+  .verdict.eligible { border-color: var(--good); }
+  .verdict.monitor  { border-color: var(--warn); }
+  .verdict.rejected { border-color: var(--bad); }
+  .verdict .m { font-size: 30px; line-height: 1.1; }
+  .verdict.eligible .m { color: var(--good); }
+  .verdict.monitor  .m { color: var(--warn); }
+  .verdict.rejected .m { color: var(--bad); }
+  .verdict .s { font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+
+  .flag {
+    margin-top: 12px; padding: 9px 11px; border-radius: 7px; font-size: 12px; line-height: 1.5;
+    background: rgba(224, 164, 88, .08); border: 1px solid rgba(224,164,88,.3); color: #f0c68f;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  td { padding: 5px 0; border-bottom: 1px solid rgba(120,190,200,.08); }
+  td:first-child { color: var(--muted); }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .yes { color: var(--good); } .no { color: var(--dim); }
+
+  details { margin-top: 16px; }
+  summary {
+    cursor: pointer; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--dim); padding: 7px 0;
+  }
+  summary:hover { color: var(--muted); }
+  pre.report {
+    font-size: 10.5px; line-height: 1.55; color: var(--muted); white-space: pre-wrap;
+    max-height: 240px; overflow: auto; margin: 8px 0 0;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  /* ---- conversation ---- */
+  .turn { font-size: 12.5px; line-height: 1.55; margin-bottom: 11px; }
+  .turn .who {
+    font-size: 9px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--dim); margin-bottom: 3px;
+  }
+  .turn.docbot .who { color: var(--cyan); }
+  .turn.docbot .what { color: var(--fg); }
+  .turn.doctor .what { color: var(--muted); }
+  /* A line whose numbers are not in the record. Loud on purpose — the clinician
+     has already heard it, so the only thing left to do is stop them trusting it. */
+  .turn.suspect { border-left: 2px solid var(--bad); padding-left: 9px; margin-left: -11px; }
+  .unverified {
+    margin-top: 6px; font-size: 11px; line-height: 1.45; color: #f0a8b1;
+    background: rgba(229,113,127,.10); border: 1px solid rgba(229,113,127,.34);
+    border-radius: 6px; padding: 6px 8px;
+  }
+
+  /* ---- the talk control ---- */
+  #control { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #talk {
+    font-family: inherit; font-size: 11.5px; letter-spacing: .18em; text-transform: uppercase;
+    padding: 13px 34px; border-radius: 999px; cursor: pointer; color: var(--fg);
+    border: 1px solid rgba(87, 214, 205, .34); background: rgba(10, 30, 34, .68);
+    backdrop-filter: blur(14px); transition: border-color .2s, box-shadow .2s, transform .1s;
+    user-select: none; -webkit-user-select: none;
+  }
+  #talk:hover:not(:disabled) { border-color: var(--cyan); box-shadow: 0 0 26px rgba(87,214,205,.24); }
+  #talk:active:not(:disabled) { transform: scale(.97); }
+  #talk:disabled { opacity: .4; cursor: not-allowed; }
+  #hint { font-size: 10px; letter-spacing: .14em; color: var(--dim); margin-top: 12px; text-transform: uppercase; }
+
+  #activity {
+    position: absolute; bottom: 34px; right: 30px; width: 400px;
+    display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
+  }
+  .act {
+    font-size: 10px; letter-spacing: .08em; color: var(--dim);
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px);
+    animation: rise .4s ease;
+  }
+  .act b { color: var(--cyan); font-weight: 500; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+  /* ---- the clinician's decision: the step everything else leads to ---- */
+  #decide-block {
+    margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line);
+  }
+  .dec-seg { display: flex; gap: 6px; margin: 10px 0; }
+  .dec-seg button {
+    flex: 1; padding: 9px 0; border-radius: 8px; font-size: 12px; cursor: pointer;
+    background: rgba(6,14,19,.7); border: 1px solid var(--line); color: var(--muted);
+    font-family: inherit; transition: all .16s;
+  }
+  .dec-seg button:hover { color: var(--fg); }
+  .dec-seg button.on { background: rgba(87,214,205,.16); border-color: rgba(87,214,205,.55); color: var(--cyan); }
+  .dec-seg button.rec::after {
+    content: '·'; color: var(--good); font-weight: 700; margin-left: 4px;
+  }
+  #dec-note {
+    width: 100%; padding: 9px 11px; border-radius: 8px; font-size: 12.5px; font-family: inherit;
+    background: rgba(6,14,19,.8); border: 1px solid var(--line); color: var(--fg);
+    outline: none; resize: vertical; min-height: 52px;
+  }
+  #dec-note:focus { border-color: rgba(87,214,205,.6); }
+  #dec-save {
+    width: 100%; margin-top: 10px; padding: 11px; border-radius: 9px; cursor: pointer;
+    font-family: inherit; font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+    background: rgba(95,211,154,.14); border: 1px solid rgba(95,211,154,.45); color: var(--good);
+    transition: background .18s;
+  }
+  #dec-save:hover:not(:disabled) { background: rgba(95,211,154,.24); }
+  #dec-save:disabled { opacity: .45; cursor: not-allowed; }
+
+  .decided {
+    margin-top: 10px; padding: 13px 15px; border-radius: 10px;
+    background: rgba(95,211,154,.08); border: 1px solid rgba(95,211,154,.3);
+  }
+  .decided.override { background: rgba(224,164,88,.08); border-color: rgba(224,164,88,.34); }
+  .decided .m { font-size: 19px; color: var(--good); }
+  .decided.override .m { color: var(--warn); }
+  .decided .when { font-size: 10.5px; color: var(--dim); letter-spacing: .09em; margin-top: 3px; }
+  .decided .nt { font-size: 12.5px; color: var(--muted); margin-top: 9px; line-height: 1.5; }
+  .decided .again {
+    font-size: 11px; color: var(--dim); margin-top: 11px; cursor: pointer; text-decoration: underline;
+  }
+  .decided .again:hover { color: var(--cyan); }
+
+  .case .tick { color: var(--good); float: right; font-size: 11px; }
+  .case.done .who { color: var(--muted); }
+  .group-sep {
+    font-size: 9px; letter-spacing: .22em; text-transform: uppercase; color: var(--dim);
+    margin: 14px 0 7px; padding-top: 10px; border-top: 1px solid rgba(120,190,200,.09);
+  }
+
+  /* ---- floating chat: for when speech mishears, or you would rather type ---- */
+  #chat-fab {
+    position: absolute; right: 30px; bottom: 96px; width: 52px; height: 52px;
+    border-radius: 50%; cursor: pointer; border: 1px solid rgba(87,214,205,.4);
+    background: rgba(10, 30, 34, .85); backdrop-filter: blur(14px);
+    display: grid; place-items: center; font-size: 21px; color: var(--cyan);
+    box-shadow: 0 10px 30px rgba(0,0,0,.5); transition: transform .18s, border-color .18s;
+  }
+  #chat-fab:hover { transform: scale(1.07); border-color: var(--cyan); }
+  #chat-fab .badge {
+    position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px;
+    border-radius: 999px; background: var(--cyan); color: #04181a;
+    font-size: 10px; font-weight: 700; display: none; place-items: center; padding: 0 4px;
+  }
+  #chat-fab .badge.show { display: grid; }
+
+  #chat-window {
+    position: absolute; right: 30px; bottom: 96px; width: 348px; height: 460px;
+    border: 1px solid var(--line); border-radius: 14px; background: rgba(8, 18, 24, .93);
+    backdrop-filter: blur(20px); box-shadow: 0 26px 70px rgba(0,0,0,.6);
+    display: none; flex-direction: column; overflow: hidden;
+    transform-origin: bottom right; animation: pop .18s ease;
+  }
+  #chat-window.open { display: flex; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(8px); } }
+
+  #chat-window header {
+    padding: 13px 16px; border-bottom: 1px solid var(--line); flex: none;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #chat-window header .t { font-size: 13px; }
+  #chat-window header .t small { display: block; color: var(--dim); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; margin-top: 2px; }
+  #chat-close { background: none; border: none; color: var(--dim); font-size: 19px; cursor: pointer; line-height: 1; padding: 0 2px; }
+  #chat-close:hover { color: var(--fg); }
+
+  #chat-log { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  #chat-log::-webkit-scrollbar { width: 6px; }
+  #chat-log::-webkit-scrollbar-thumb { background: rgba(120,190,200,.2); border-radius: 3px; }
+  .bub { max-width: 84%; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.55; }
+  .bub.me  { align-self: flex-end; background: rgba(87,214,205,.13); border: 1px solid rgba(87,214,205,.28); }
+  .bub.bot { align-self: flex-start; background: rgba(255,255,255,.045); border: 1px solid var(--line); }
+  .bub.typing { color: var(--dim); font-style: italic; }
+
+  #chat-form { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); flex: none; }
+  #chat-input {
+    flex: 1; padding: 9px 12px; border-radius: 9px; font-size: 12.5px; font-family: inherit;
+    background: rgba(6,14,19,.85); border: 1px solid var(--line); color: var(--fg); outline: none;
+  }
+  #chat-input:focus { border-color: rgba(87,214,205,.6); }
+  #chat-send {
+    padding: 0 15px; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 12.5px;
+    background: rgba(87,214,205,.16); border: 1px solid rgba(87,214,205,.42); color: var(--cyan);
+  }
+  #chat-send:hover:not(:disabled) { background: rgba(87,214,205,.24); }
+  #chat-send:disabled { opacity: .45; cursor: not-allowed; }
+
+  @media (max-width: 1180px) {
+    #detail { width: 330px; } #activity { width: 330px; }
+    #left-rail { width: 226px; }
+  }
+  /* On a short window the conversation gives ground first — the case list is the
+     worklist and must stay usable. */
+  @media (max-height: 700px) {
+    #cases { max-height: 58%; }
+    #talkbox { min-height: 90px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+<div id="wash"></div>
+
+<div class="layer">
+  <div id="brand">
+    <h1 class="serif"><span style="font-size:22px">🫘</span> DocBot</h1>
+    <div class="sub mono">Nephropath · dialysis decision support</div>
+  </div>
+
+  <div id="pills">
+    <span class="pill" id="feed-pill"><span class="dot"></span>linking</span>
+    <span class="pill" id="voice-pill"><span class="dot"></span>voice</span>
+    <span class="pill btn" id="intake-link">🫘 intake ↗</span>
+  </div>
+
+  <div id="left-rail">
+    <section class="panel" id="cases">
+      <header><span>Awaiting review</span><span id="case-count"></span></header>
+      <div class="body" id="cases-body"><p class="empty">Loading…</p></div>
+    </section>
+
+    <section class="panel" id="talkbox">
+      <header><span>Conversation</span></header>
+      <div class="body" id="transcript">
+        <p class="empty">Start the conversation and ask.<br />
+          <em>“Show me the report for Vasquez.”</em></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" id="detail">
+    <header><span>Patient</span><span id="detail-id" class="mono"></span></header>
+    <div class="body" id="detail-body">
+      <p class="empty">
+        Nothing on screen yet.<br /><br />
+        Choose a case, or ask DocBot out loud to pull one up.
+      </p>
+    </div>
+  </section>
+
+  <div id="control">
+    <button id="talk" disabled>checking…</button>
+    <div id="hint" class="mono">click to speak</div>
+  </div>
+
+  <div id="activity"></div>
+
+  <button id="chat-fab" title="Type to DocBot">💬<span class="badge" id="chat-badge"></span></button>
+
+  <div id="chat-window">
+    <header>
+      <div class="t">DocBot<small class="mono">type instead of speaking</small></div>
+      <button id="chat-close" title="Close">×</button>
+    </header>
+    <div id="chat-log"></div>
+    <form id="chat-form">
+      <input id="chat-input" type="text" placeholder="Show me Vasquez…" autocomplete="off" />
+      <button id="chat-send" type="submit">Send</button>
+    </form>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let activeCaseId = null;
+
+// ==========================================================================
+// The scene: a starfield and nested wireframe shells around a bright core.
+// Hand-rolled WebGL — no library, nothing from a CDN, so it runs offline and
+// cannot be broken by someone else's outage.
+//
+// It is a state indicator before it is decoration. Colour and motion say what
+// DocBot is doing, and while you speak the shells breathe against your real
+// voice, sampled from the microphone. No speech provider is involved in any of
+// this; the visuals cost nothing either way.
+// ==========================================================================
+
+const SCENE = (() => {
+  const canvas = $('scene');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { set(){}, feed(){} };
+
+  const STATES = {
+    idle:      { tint: [124, 176, 190], label: 'standing by', pill: '',   trace: 'ecg'  },
+    listening: { tint: [ 87, 214, 205], label: 'listening',   pill: 'on', trace: 'bars' },
+    thinking:  { tint: [143, 168, 232], label: 'working',     pill: 'on', trace: 'dots' },
+    speaking:  { tint: [ 95, 211, 154], label: 'speaking',    pill: 'on', trace: 'wave' },
+  };
+
+  let target = STATES.idle;
+  let tint = [...STATES.idle.tint];
+  let level = 0, shown = 0;
+  let blink = 1, nextBlink = 2.5;
+  let gazeX = 0, gazeY = 0, gazeTargetX = 0, gazeTargetY = 0, nextGaze = 1.5;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Stars, drifting slowly. Ambience only — they never compete with the face.
+  const stars = Array.from({ length: 130 }, () => ({
+    x: Math.random(), y: Math.random(),
+    r: 0.4 + Math.random() * 1.1,
+    a: 0.15 + Math.random() * 0.4,
+    tw: Math.random() * 6.28,
+  }));
+
+  const rgb = (c, a) => `rgba(${c[0] | 0}, ${c[1] | 0}, ${c[2] | 0}, ${a})`;
+
+  function drawStars(w, h, t) {
+    for (const s of stars) {
+      const a = s.a * (0.55 + 0.45 * Math.sin(t * 0.6 + s.tw));
+      ctx.fillStyle = `rgba(190, 225, 235, ${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x * w, ((s.y + t * 0.004) % 1) * h, s.r, 0, 6.2832);
+      ctx.fill();
+    }
+  }
+
+  // The trace inside the visor is the clearest read on what DocBot is doing:
+  // a resting heartbeat when idle, your voice when listening, its own speech
+  // when talking, and a thinking indicator that is plainly not either.
+  function drawTrace(cx, cy, w, t, mode, energy) {
+    const half = w / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - half, cy - 22, w, 44);
+    ctx.clip();
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rgb(tint, 0.85);
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = rgb(tint, 0.6);
+
+    if (mode === 'ecg') {
+      const scroll = (t * 52) % (w + 90);
+      ctx.beginPath();
+      ctx.moveTo(cx - half, cy);
+      for (let x = 0; x <= w; x += 2) {
+        const d = x - (w - scroll);          // distance from the travelling beat
+        let y = 0;
+        if (d > -4 && d < 3)   y = -2;        // P
+        if (d >= 3 && d < 7)   y = 5;         // Q
+        if (d >= 7 && d < 11)  y = -21;       // R
+        if (d >= 11 && d < 16) y = 9;         // S
+        if (d >= 22 && d < 32) y = -6;        // T
+        ctx.lineTo(cx - half + x, cy + y);
+      }
+      ctx.stroke();
+    } else if (mode === 'bars') {
+      const bars = 17;
+      for (let i = 0; i < bars; i++) {
+        const p = (i / (bars - 1)) * 2 - 1;
+        const falloff = 1 - p * p * 0.55;
+        const hgt = 3 + Math.abs(Math.sin(t * 7 + i * 0.9)) * 26 * energy * falloff;
+        const x = cx - half + 10 + i * ((w - 20) / (bars - 1));
+        ctx.beginPath();
+        ctx.moveTo(x, cy - hgt / 2);
+        ctx.lineTo(x, cy + hgt / 2);
+        ctx.stroke();
+      }
+    } else if (mode === 'wave') {
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const p = (x / w) * 2 - 1;
+        const env = Math.cos(p * 1.5) * (0.35 + energy);
+        const y = Math.sin(x * 0.12 + t * 9) * 13 * env + Math.sin(x * 0.31 - t * 6) * 5 * env;
+        ctx.lineTo(cx - half + x, cy + y);
+      }
+      ctx.stroke();
+    } else {
+      for (let i = 0; i < 3; i++) {                     // three thinking dots
+        const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 3.4 - i * 0.85));
+        ctx.fillStyle = rgb(tint, a);
+        ctx.beginPath();
+        ctx.arc(cx - 20 + i * 20, cy, 3.6, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBot(cx, cy, R, t, energy) {
+    // Halo — the only thing that grows with your voice, so loudness reads instantly.
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.55, cx, cy, R * (2.1 + energy * 0.7));
+    halo.addColorStop(0, rgb(tint, 0.20 + energy * 0.16));
+    halo.addColorStop(0.45, rgb(tint, 0.06));
+    halo.addColorStop(1, rgb(tint, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 2.9, 0, 6.2832); ctx.fill();
+
+    // Orbit ring: dashed, and it only spins while DocBot is actually working.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(target.trace === 'dots' ? t * 0.9 : t * 0.12);
+    ctx.strokeStyle = rgb(tint, 0.3);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([2, 15]);
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.30, 0, 6.2832); ctx.stroke();
+    ctx.setLineDash([1, 26]);
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.52, 0, 6.2832); ctx.stroke();
+    ctx.restore();
+
+    // A pulse ring that rides the voice.
+    if (energy > 0.02) {
+      ctx.strokeStyle = rgb(tint, energy * 0.5);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(cx, cy, R * (1.08 + energy * 0.22), 0, 6.2832); ctx.stroke();
+    }
+
+    // Head — lit from upper left so it reads as a solid object, not a disc.
+    const shell = ctx.createLinearGradient(cx - R, cy - R, cx + R * 0.6, cy + R);
+    shell.addColorStop(0, '#22323d');
+    shell.addColorStop(0.5, '#16232c');
+    shell.addColorStop(1, '#0c151b');
+    ctx.fillStyle = shell;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
+
+    ctx.strokeStyle = rgb(tint, 0.5);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255,255,255,.13)';   // rim highlight
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R - 3, -2.5, -0.6); ctx.stroke();
+
+    // Visor
+    const vw = R * 1.30, vh = R * 0.82, vr = vh / 2;
+    const visor = ctx.createLinearGradient(0, cy - vh / 2, 0, cy + vh / 2);
+    visor.addColorStop(0, '#050c11');
+    visor.addColorStop(1, '#0a1620');
+    ctx.fillStyle = visor;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx - vw / 2, cy - vh / 2, vw, vh, vr);
+    else ctx.arc(cx, cy, vh / 2, 0, 6.2832);
+    ctx.fill();
+    ctx.strokeStyle = rgb(tint, 0.26);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Eyes — they blink, and they drift, which is most of what makes it feel alive.
+    const eyeY = cy - vh * 0.16, eyeDx = R * 0.34;
+    const eyeH = 15 * blink, eyeW = 8;
+    ctx.fillStyle = rgb(tint, 0.95);
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = rgb(tint, 0.9);
+    for (const side of [-1, 1]) {
+      const x = cx + side * eyeDx + gazeX * 4;
+      const y = eyeY + gazeY * 3;
+      ctx.beginPath();
+      if (ctx.roundRect && eyeH > 2) ctx.roundRect(x - eyeW / 2, y - eyeH / 2, eyeW, eyeH, eyeW / 2);
+      else ctx.rect(x - eyeW / 2, y - 1, eyeW, 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    drawTrace(cx, cy + vh * 0.22, vw * 0.78, t, target.trace, energy);
+
+    // A small medical cross on the crown — the one literal touch, kept quiet.
+    const cyy = cy - R - 13, arm = 4;
+    ctx.strokeStyle = rgb(tint, 0.55);
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - arm, cyy); ctx.lineTo(cx + arm, cyy);
+    ctx.moveTo(cx, cyy - arm); ctx.lineTo(cx, cyy + arm);
+    ctx.stroke();
+  }
+
+  const t0 = performance.now();
+  function frame() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = innerWidth, h = innerHeight;
+    if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const t = reduced ? 0 : (performance.now() - t0) / 1000;
+
+    for (let i = 0; i < 3; i++) tint[i] += (target.tint[i] - tint[i]) * 0.07;
+    shown += (level - shown) * 0.22;
+
+    if (!reduced) {
+      if (t > nextBlink) { blink = 0; nextBlink = t + 2.2 + Math.random() * 3.4; }
+      blink += (1 - blink) * 0.22;
+      if (t > nextGaze) {
+        gazeTargetX = (Math.random() - 0.5) * 1.6;
+        gazeTargetY = (Math.random() - 0.5) * 1.2;
+        nextGaze = t + 1.6 + Math.random() * 2.6;
+      }
+      gazeX += (gazeTargetX - gazeX) * 0.05;
+      gazeY += (gazeTargetY - gazeY) * 0.05;
+    }
+
+    ctx.clearRect(0, 0, w, h);
+    drawStars(w, h, t);
+
+    const R = Math.max(74, Math.min(w, h) * 0.155);
+    const breathe = Math.sin(t * 0.9) * 2;
+    drawBot(w / 2, h / 2 + breathe, R, t, shown);
+
+    level *= 0.9;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  return {
+    set(name) {
+      target = STATES[name] || STATES.idle;
+      const pill = $('voice-pill');
+      pill.innerHTML = `<span class="dot"></span>${target.label}`;
+      pill.className = 'pill ' + target.pill;
+    },
+    feed(v) { level = Math.max(level, Math.min(1, v)); },
+  };
+})();
+
+
+// Real microphone level, so the shells answer to your voice rather than a timer.
+let micAnalyser = null, micData = null, micRaf = 0;
+async function startMicMeter() {
+  try {
+    if (!micAnalyser) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx.createMediaStreamSource(stream).connect(micAnalyser = ctx.createAnalyser());
+      micAnalyser.fftSize = 256;
+      micData = new Uint8Array(micAnalyser.frequencyBinCount);
+    }
+    const pump = () => {
+      micAnalyser.getByteFrequencyData(micData);
+      let sum = 0; for (let i = 0; i < micData.length; i++) sum += micData[i];
+      SCENE.feed((sum / micData.length / 255) * 2.4);
+      micRaf = requestAnimationFrame(pump);
+    };
+    pump();
+  } catch { /* no mic permission: the scene still runs, just not voice-reactive */ }
+}
+function stopMicMeter() { if (micRaf) cancelAnimationFrame(micRaf); micRaf = 0; }
+
+// ==========================================================================
+// Panels
+// ==========================================================================
+
+const esc = (s) => String(s).replace(/[<>&]/g, (c) => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+const yesNo = (v) => v ? '<span class="yes">yes</span>' : '<span class="no">no</span>';
+
+function renderCases(cases) {
+  const box = $('cases-body');
+  if (!cases.length) {
+    $('case-count').textContent = '';
+    box.innerHTML = '<p class="empty">Nothing assessed yet. Cases filed from intake appear here.</p>';
+    return;
+  }
+
+  // Undecided first: the list is a worklist, so what still needs a decision
+  // belongs at the top, and the count is of work left rather than of records.
+  const pending = cases.filter((c) => !c.is_reviewed);
+  const done = cases.filter((c) => c.is_reviewed);
+  $('case-count').textContent = pending.length ? `${pending.length} to review` : 'all reviewed';
+
+  const row = (c) => `
+    <div class="case ${c.case_id === activeCaseId ? 'active' : ''} ${c.is_reviewed ? 'done' : ''}" data-id="${c.case_id}">
+      <div class="who">${esc(c.patient_name || 'Unnamed')}${c.is_reviewed ? '<span class="tick">✓</span>' : ''}</div>
+      <div class="meta mono">${esc(c.mrn || '—')} · ${
+        c.is_reviewed
+          ? esc(c.clinician_decision) + (c.overrides_engine ? ' (override)' : '')
+          : (c.decision.recommendedModality || 'NONE')
+      }</div>
+    </div>`;
+
+  box.innerHTML =
+    pending.map(row).join('') +
+    (done.length ? `<div class="group-sep">Reviewed</div>` + done.map(row).join('') : '');
+
+  box.querySelectorAll('.case').forEach((el) => {
+    el.onclick = async () => {
+      try {
+        const r = await fetch(`/api/case/${el.dataset.id}`);
+        // A 404 means this row is left over from before a reseed. Refresh the
+        // list instead of failing silently and looking broken.
+        if (r.status === 404) { addActivity('<b>cases</b> list was stale — refreshed'); loadCases(); }
+      } catch { /* the feed pill already reports connection trouble */ }
+    };
+  });
+}
+
+function renderPatient(c) {
+  activeCaseId = c.case_id;
+  $('detail-id').textContent = c.case_id;
+  const d = c.decision, a = c.assessment;
+
+  let cls = 'monitor', status = 'Not currently eligible — continue monitoring.';
+  if (d.approved) {
+    cls = 'eligible';
+    status = 'Eligible for dialysis.';
+  } else if (d.rejectionReasons && d.rejectionReasons.length) {
+    // The engine now says WHY. A data problem and a clinical finding both land
+    // here but mean different things, so they are coloured differently — red
+    // for "we could not assess this", amber for "assessed, not yet indicated".
+    status = d.rejectionReasons.join('. ') + '.';
+    cls = /missing|implausible/i.test(d.rejectionReasons[0]) ? 'rejected' : 'monitor';
+  }
+
+  const labs = Object.entries(c.lab_values || {})
+    .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+
+  $('detail-body').innerHTML = `
+    <div class="eyebrow mono">${esc(c.mrn || 'no record number')}</div>
+    <h2 class="patient-name serif">${esc(c.patient_name || 'Unnamed patient')}</h2>
+
+    <div class="verdict ${cls}">
+      <div class="m serif">${d.recommendedModality || 'NONE'}</div>
+      <div class="s">${esc(status)}</div>
+      ${d.alternativeModality ? `<div class="s" style="margin-top:8px">Next viable option:
+        <b style="color:var(--fg)">${esc(d.alternativeModality)}</b></div>` : ''}
+      ${d.rationale ? `<div class="s">${esc(d.rationale)}</div>` : ''}
+    </div>
+    ${d.requiresEducationSession ? `<div class="flag">Education session flagged — stated preference
+      (${a.preferred_modality || '—'}) differs from the clinical recommendation.</div>` : ''}
+
+    <div class="eyebrow mono" style="margin-top:20px">Confirmed labs</div>
+    <table>
+      <tr><td>eGFR</td><td>${a.egfr ?? '—'}</td></tr>
+      ${labs}
+    </table>
+
+    <div class="eyebrow mono" style="margin-top:20px">Assessment</div>
+    <table>
+      <tr><td>Uremic symptoms</td><td>${yesNo(a.symptoms)}</td></tr>
+      <tr><td>Abdominal contraindication</td><td>${yesNo(a.abdominal_contraindication)}</td></tr>
+      <tr><td>Home suits PD</td><td>${yesNo(a.home_suitable_for_pd)}</td></tr>
+      <tr><td>Home suits HHD</td><td>${yesNo(a.home_suitable_for_hhd)}</td></tr>
+      <tr><td>Caregiver</td><td>${yesNo(a.caregiver)}</td></tr>
+      <tr><td>Dexterity</td><td>${yesNo(a.dexterity)}</td></tr>
+      <tr><td>Stated preference</td><td>${a.preferred_modality || '—'}</td></tr>
+    </table>
+
+    <div class="eyebrow mono" style="margin-top:20px">History · not used by the engine</div>
+    <table>
+      <tr><td>Past surgeries</td><td>${esc(a.past_surgeries || '—')}</td></tr>
+      <tr><td>Cardiac</td><td>${esc(a.cardiac_history || '—')}</td></tr>
+      <tr><td>Blood pressure</td><td>${esc(a.blood_pressure || '—')}</td></tr>
+      <tr><td>Diabetes</td><td>${yesNo(a.diabetes)}</td></tr>
+    </table>
+
+    ${c.report_text ? `<details><summary>Lab report${c.report_filename ? ' · ' + esc(c.report_filename) : ''}</summary>
+      <pre class="report">${esc(c.report_text)}</pre></details>` : ''}
+
+    <div id="decide-block"></div>
+  `;
+  renderDecision(c);
+  loadCases();
+}
+
+// The engine recommends; this is where a person decides. The two are stored
+// side by side — a disagreement stays visible rather than being overwritten.
+function renderDecision(c, forceEdit = false) {
+  const block = $('decide-block');
+  if (!block) return;
+  const recommended = c.decision.recommendedModality || 'NONE';
+
+  if (c.is_reviewed && !forceEdit) {
+    const when = (c.decided_at || '').replace('T', ' ').replace('+00:00', ' UTC');
+    block.innerHTML = `
+      <div class="eyebrow mono">Clinician's decision</div>
+      <div class="decided ${c.overrides_engine ? 'override' : ''}">
+        <div class="m serif">${esc(c.clinician_decision)}</div>
+        <div class="when mono">${esc(when)}${c.overrides_engine
+          ? ` · overrides the engine's ${esc(recommended)}` : ' · matches the engine'}</div>
+        ${c.clinician_note ? `<div class="nt">${esc(c.clinician_note)}</div>` : ''}
+        <div class="again" id="dec-change">Change this decision</div>
+      </div>`;
+    $('dec-change').onclick = () => renderDecision(c, true);
+    return;
+  }
+
+  let chosen = c.clinician_decision || recommended;
+  block.innerHTML = `
+    <div class="eyebrow mono">Your decision</div>
+    <div class="dec-seg" id="dec-seg">
+      ${['PD', 'HHD', 'ICHD', 'NONE'].map((m) => `
+        <button data-m="${m}" class="${m === chosen ? 'on' : ''} ${m === recommended ? 'rec' : ''}">${m}</button>
+      `).join('')}
+    </div>
+    <textarea id="dec-note" placeholder="Reasoning, or why you are overriding — optional">${esc(c.clinician_note || '')}</textarea>
+    <button id="dec-save">Record decision</button>`;
+
+  $('dec-seg').querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      $('dec-seg').querySelectorAll('button').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
+      chosen = b.dataset.m;
+    };
+  });
+
+  $('dec-save').onclick = async () => {
+    const save = $('dec-save');
+    save.disabled = true;
+    save.textContent = 'recording…';
+    try {
+      // The server pushes the updated case back over SSE, so the panel and the
+      // case list both refresh from one source rather than guessing locally.
+      const r = await fetch(`/api/case/${c.case_id}/decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modality: chosen, note: $('dec-note').value }),
+      });
+      if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+      addActivity(`<b>decision</b> ${esc(chosen)} recorded`);
+    } catch (err) {
+      save.disabled = false;
+      save.textContent = 'Record decision';
+      addActivity(`<b>decision</b> failed: ${esc(err.message || err)}`);
+    }
+  };
+}
+
+function addTurn(who, text) {
+  const box = $('transcript');
+  if (box.querySelector('.empty')) box.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = 'turn ' + (who === 'you' ? 'doctor' : 'docbot');
+  el.innerHTML = `<div class="who mono">${who}</div><div class="what">${esc(text)}</div>`;
+  box.prepend(el);
+  while (box.children.length > 20) box.lastChild.remove();
+  return el;   // so a line can be flagged once its numbers have been checked
+}
+
+/** Mark a spoken line whose numbers are not in the record. */
+function flagTurn(el, warning) {
+  if (!el || el.querySelector('.unverified')) return;
+  el.classList.add('suspect');
+  const flag = document.createElement('div');
+  flag.className = 'unverified';
+  flag.textContent = '⚠ ' + warning;
+  el.append(flag);
+}
+
+function addActivity(html) {
+  const box = $('activity');
+  const el = document.createElement('div');
+  el.className = 'act mono';
+  el.innerHTML = html;
+  box.prepend(el);
+  while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(() => el.remove(), 12000);
+}
+
+// ==========================================================================
+// Data
+// ==========================================================================
+
+async function loadCases() {
+  try { renderCases((await (await fetch('/api/cases')).json()).cases || []); }
+  catch { $('cases-body').innerHTML = '<p class="empty">Could not reach the server.</p>'; }
+}
+
+function connectFeed() {
+  const pill = $('feed-pill');
+  const source = new EventSource('/api/events');
+  let dropped = false;
+
+  source.onopen = () => {
+    pill.innerHTML = '<span class="dot"></span>live';
+    pill.className = 'pill on';
+    // A dropped feed means the server restarted, and anything on this page may
+    // now be stale — including case ids, which change when the store is
+    // reseeded. Refetch rather than leave the page quietly pointing at records
+    // that no longer exist.
+    if (dropped) { dropped = false; loadCases(); addActivity('<b>feed</b> reconnected'); }
+  };
+  source.onerror = () => {
+    dropped = true;
+    pill.innerHTML = '<span class="dot"></span>reconnecting';
+    pill.className = 'pill off';
+  };
+  source.onmessage = (e) => {
+    const { event, payload } = JSON.parse(e.data);
+    if (event === 'case') renderPatient(payload);
+    if (event === 'tool') addActivity(`<b>${esc(payload.name)}</b> ${esc(payload.detail)}`);
+    if (event === 'said') addTurn('docbot', payload.text);
+  };
+}
+
+// ==========================================================================
+// Voice — the browser's own speech engine. Free, unlimited, no key.
+// The page forwards what it heard and never answers anything itself, so DocBot
+// can only say what the server's tools return.
+// ==========================================================================
+
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null, busy = false;
+const turns = [];
+
+function speak(text) {
+  // Checked at call time, not when the caller was set up: the ElevenLabs module
+  // initialises asynchronously and claims the voice partway through page load.
+  // Without this, both engines talk over each other — the browser reading the
+  // greeting while the agent delivers its own opening line.
+  if (!window.__browserVoiceActive) return;
+  SCENE.set('speaking');
+  if (!window.speechSynthesis) { SCENE.set('idle'); return; }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = 1.05;
+  // Synthesised audio cannot be routed through the analyser, so the scene moves
+  // on word boundaries — in time with the speech, not faking a spectrum.
+  utter.onboundary = () => SCENE.feed(0.5 + Math.random() * 0.35);
+  const tick = setInterval(() => SCENE.feed(0.2 + Math.random() * 0.25), 110);
+  const done = () => { clearInterval(tick); SCENE.set('idle'); };
+  utter.onend = done; utter.onerror = done;
+  window.speechSynthesis.speak(utter);
+}
+
+// One conversation, two ways in. Voice and the chat window share `turns`, so
+// switching between them mid-thread keeps the context rather than starting over.
+async function askDocBot(text, { spoken = true } = {}) {
+  busy = true;
+  SCENE.set('thinking');
+  const button = $('talk');
+  button.textContent = 'working…'; button.disabled = true;
+  const pending = spoken ? null : chatPending();
+
+  try {
+    const r = await fetch('/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, history: turns.slice(-6) }),
+    });
+    const { answer } = await r.json();
+    turns.push([text, answer]);
+    pending?.remove();
+    chatBubble('bot', answer);
+    if (spoken) speak(answer); else SCENE.set('idle');
+  } catch {
+    pending?.remove();
+    addTurn('docbot', 'I could not reach the server.');
+    chatBubble('bot', 'I could not reach the server.');
+    SCENE.set('idle');
+  } finally {
+    busy = false;
+    button.textContent = 'click to speak';
+    button.disabled = false;
+    $('hint').textContent = 'click to speak';
+  }
+}
+
+// ---- floating chat ----
+
+function chatBubble(who, text) {
+  const log = $('chat-log');
+  const el = document.createElement('div');
+  el.className = 'bub ' + (who === 'me' ? 'me' : 'bot');
+  el.textContent = text;
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+  if (who === 'bot' && !$('chat-window').classList.contains('open')) {
+    const badge = $('chat-badge');
+    badge.textContent = (parseInt(badge.textContent || '0', 10) || 0) + 1;
+    badge.classList.add('show');
+  }
+  return el;
+}
+
+function chatPending() {
+  const el = chatBubble('bot', 'thinking…');
+  el.classList.add('typing');
+  return el;
+}
+
+function openChat() {
+  $('chat-window').classList.add('open');
+  $('chat-fab').style.display = 'none';
+  $('chat-badge').textContent = '';
+  $('chat-badge').classList.remove('show');
+  $('chat-input').focus();
+}
+function closeChat() {
+  $('chat-window').classList.remove('open');
+  $('chat-fab').style.display = 'grid';
+}
+
+$('chat-fab').onclick = openChat;
+$('chat-close').onclick = closeChat;
+$('chat-form').onsubmit = (e) => {
+  e.preventDefault();
+  const input = $('chat-input');
+  const text = input.value.trim();
+  if (!text || busy) return;
+  input.value = '';
+  chatBubble('me', text);
+  addTurn('you', text);
+  askDocBot(text, { spoken: false });
+};
+
+// ---- opening line ----
+// Canned and served by the server: it is the same every time, so generating it
+// would only add a second of silence and spend quota on a known sentence.
+async function greet() {
+  try {
+    const { text } = await (await fetch('/api/greeting')).json();
+    addTurn('docbot', text);
+    chatBubble('bot', text);
+    // Browsers block speech before the first gesture, so this waits for one.
+    // speak() itself declines if ElevenLabs has taken over by then — the agent
+    // delivers its own opening line and does not need this one read aloud too.
+    document.addEventListener('pointerdown', () => speak(text), { once: true });
+  } catch { /* the console works fine without a greeting */ }
+}
+
+function initVoice() {
+  const button = $('talk'), pill = $('voice-pill');
+
+  if (!SpeechRec) {
+    pill.innerHTML = '<span class="dot"></span>no speech'; pill.className = 'pill off';
+    button.textContent = 'unsupported'; button.disabled = true;
+    $('hint').textContent = 'chrome or edge for voice';
+    return;
+  }
+
+  recognition = new SpeechRec();
+  recognition.lang = 'en-US';
+  // Interim results are what make this usable: you can see the words landing as
+  // you speak, so a mic that is not working is obvious immediately rather than
+  // after a silent failure.
+  recognition.interimResults = true;
+  recognition.continuous = false;   // ends itself on a natural pause
+  recognition.maxAlternatives = 1;
+
+  let listening = false;
+  let heard = '';
+
+  recognition.onstart = () => {
+    listening = true;
+    heard = '';
+    SCENE.set('listening');
+    startMicMeter();
+    button.textContent = 'listening — click to send';
+    $('hint').textContent = 'speak now';
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const chunk = e.results[i][0].transcript;
+      if (e.results[i].isFinal) heard += chunk;
+      else interim += chunk;
+    }
+    // Live echo of what it is picking up, so a misheard word is visible before
+    // it is acted on rather than after.
+    const showing = (heard + interim).trim();
+    if (showing) $('hint').textContent = '“' + showing + '”';
+  };
+
+  recognition.onerror = (e) => {
+    listening = false;
+    SCENE.set('idle'); stopMicMeter();
+    button.textContent = 'click to speak';
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      $('hint').textContent = 'microphone blocked — allow it in the address bar';
+      addActivity('<b>mic</b> permission denied');
+    } else if (e.error === 'no-speech') {
+      $('hint').textContent = 'heard nothing — try again, closer to the mic';
+    } else if (e.error === 'audio-capture') {
+      $('hint').textContent = 'no microphone found';
+    } else {
+      $('hint').textContent = 'click to speak';
+      addActivity(`<b>mic</b> ${esc(e.error)}`);
+    }
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    stopMicMeter();
+    const text = heard.trim();
+    if (text) {
+      addTurn('you', text);
+      askDocBot(text);
+      $('hint').textContent = 'thinking…';
+    } else if (!busy) {
+      SCENE.set('idle');
+      $('hint').textContent = 'click to speak';
+    }
+    if (!busy) button.textContent = 'click to speak';
+  };
+
+  SCENE.set('idle');
+  button.textContent = 'click to speak';
+  $('hint').textContent = 'click to speak';
+  button.disabled = false;
+
+  // Click to start, click again to send. Hold-to-talk cut people off the instant
+  // they released the button — a fraction early and the whole utterance was lost.
+  button.onclick = () => {
+    if (busy) return;
+    if (listening) { try { recognition.stop(); } catch {} }
+    else { try { recognition.start(); } catch {} }
+  };
+}
+
+// Every tool DocBot calls goes through the server, never this page.
+window.nephroTool = async (name, args) =>
+  (await fetch('/api/tools', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, arguments: args || {} }),
+  })).json();
+
+$('intake-link').onclick = () => window.open('/intake', '_blank');
+
+loadCases();
+connectFeed();
+initVoice();
+greet();
+
+// Handles the browser-speech path claim on the button. The ElevenLabs module
+// below replaces it when that is configured, and needs to know whether to.
+window.__browserVoiceActive = true;
+
+// The ElevenLabs module runs in its own scope, so the pieces it needs are
+// exposed deliberately rather than by making everything global.
+window.SCENE_SET = (state) => SCENE.set(state);
+window.addActivity = addActivity;
+window.addTurnFromVoice = (who, text) => {
+  const el = addTurn(who, text);
+  chatBubble(who === 'you' ? 'me' : 'bot', text);
+  return el;
+};
+window.flagTurn = flagTurn;
+</script>
+
+<script type="module">
+// ==========================================================================
+// ElevenLabs voice — the good path. Proper speech recognition, a natural voice,
+// and real interruption, none of which the browser's own engine can do.
+//
+// It replaces browser speech only when configured; otherwise the fallback above
+// stays in charge, so the console never loses voice entirely.
+//
+// The grounding contract is unchanged and is the reason tools are declared as
+// "client" tools: every one of them is forwarded to our server, and this page
+// never answers a clinical question itself. DocBot can only say what the server
+// returns.
+// ==========================================================================
+
+const $ = (id) => document.getElementById(id);
+
+// Spoken tool names map to the server's tool names. Mirrors TOOL_TO_SERVER in
+// src/nephropath/voice_persona.py — the two must agree.
+const TOOL_TO_SERVER = {
+  get_pending_cases: 'list_pending_cases',
+  show_patient: 'show_patient_report',
+  find_patients: 'find_cases',
+  get_current_patient: 'get_current_case',
+  explore_hypothetical: 'explore_hypothetical',
+};
+
+async function callServerTool(serverName, args) {
+  const r = await fetch('/api/tools', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: serverName, arguments: args || {} }),
+  });
+  if (!r.ok) return JSON.stringify({ error: `tool failed: HTTP ${r.status}` });
+  // Returned as a string: the agent reads it as the tool's result.
+  return JSON.stringify(await r.json());
+}
+
+const clientTools = Object.fromEntries(
+  Object.entries(TOOL_TO_SERVER).map(([spoken, server]) => [
+    spoken,
+    async (args) => {
+      window.addActivity?.(`<b>${spoken}</b> ${esc(JSON.stringify(args || {}).slice(0, 40))}`);
+      return callServerTool(server, args);
+    },
+  ])
+);
+
+let conversation = null;
+
+/** Check the numbers DocBot just spoke against the case on screen.
+ *
+ * The agent generates and speaks in one step on ElevenLabs' side, so this cannot
+ * intercept a wrong figure — it marks the line a moment later instead, which at
+ * least stops it being trusted. Same deterministic idea as the lab-report check.
+ */
+async function verifySpoken(text, turnElement) {
+  try {
+    const r = await fetch('/api/spoken/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!r.ok) return;
+    const { ok, warning } = await r.json();
+    if (ok || !warning) return;
+    window.flagTurn?.(turnElement, warning);
+  } catch { /* a failed check must never break the conversation */ }
+}
+
+/** Stop the browser's speech engine, and stop it being used again. */
+function silenceBrowserVoice() {
+  window.__browserVoiceActive = false;
+  try { window.speechSynthesis?.cancel(); } catch { /* nothing was speaking */ }
+}
+
+async function startConversation() {
+  silenceBrowserVoice();   // before the click's own gesture can trigger anything
+
+  const button = $('talk');
+  button.disabled = true;
+  button.textContent = 'connecting…';
+
+  try {
+    const { Conversation } = await import('/vendor/elevenlabs.mjs');
+
+    // The API key never reaches this page — the server mints a token good for one
+    // conversation and nothing else.
+    const tokenResponse = await fetch('/api/voice/token', { method: 'POST' });
+    if (!tokenResponse.ok) {
+      const detail = await tokenResponse.json().catch(() => ({}));
+      throw new Error(detail.detail || `token request failed (${tokenResponse.status})`);
+    }
+    const { token } = await tokenResponse.json();
+
+    conversation = await Conversation.startSession({
+      conversationToken: token,
+      connectionType: 'webrtc',
+      clientTools,
+      onModeChange: ({ mode }) => {
+        // The orb follows the real conversation state rather than guessing.
+        window.SCENE_SET?.(mode === 'speaking' ? 'speaking' : 'listening');
+      },
+      onStatusChange: ({ status }) => {
+        if (status === 'connected') {
+          // Anything the browser engine had already started is cut off here, so
+          // two voices can never be heard at once.
+          silenceBrowserVoice();
+          button.disabled = false;
+          button.textContent = 'end conversation';
+          $('hint').textContent = 'just talk — interrupt any time';
+          window.SCENE_SET?.('listening');
+          window.addActivity?.('<b>voice</b> connected');
+        }
+        if (status === 'disconnected') endedCleanly();
+      },
+      onMessage: ({ message, source }) => {
+        if (!message) return;
+        const el = window.addTurnFromVoice?.(source === 'user' ? 'you' : 'docbot', message);
+        // Only DocBot's own claims are checked — the clinician saying a number is
+        // not a claim about the record.
+        if (source !== 'user') verifySpoken(message, el);
+      },
+      onError: (err) => {
+        window.addActivity?.(`<b>voice</b> ${esc(String(err?.message || err))}`);
+      },
+    });
+  } catch (err) {
+    conversation = null;
+    button.disabled = false;
+    button.textContent = 'start conversation';
+    $('hint').textContent = 'could not connect — see activity';
+    window.addActivity?.(`<b>voice</b> ${esc(String(err.message || err))}`);
+  }
+}
+
+function endedCleanly() {
+  conversation = null;
+  const button = $('talk');
+  button.disabled = false;
+  button.textContent = 'start conversation';
+  $('hint').textContent = 'click to start talking';
+  window.SCENE_SET?.('idle');
+  window.addActivity?.('<b>voice</b> ended');
+}
+
+async function stopConversation() {
+  try { await conversation?.endSession(); } catch { /* already gone */ }
+  endedCleanly();
+}
+
+const esc = (s) => String(s).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+
+// Take over the button only if the server says voice is configured.
+(async () => {
+  let config = { available: false };
+  try { config = await (await fetch('/api/voice/config')).json(); } catch { /* fall back */ }
+  if (!config.available) return;   // browser speech stays in charge
+
+  silenceBrowserVoice();   // claim the voice as soon as we know we have it
+  const button = $('talk');
+  button.onclick = () => (conversation ? stopConversation() : startConversation());
+  button.disabled = false;
+  button.textContent = 'start conversation';
+  $('hint').textContent = 'click to start talking';
+
+  // Named for what it does, not who supplies it. Which vendor provides the voice
+  // is our problem, not the clinician's — and the label is replaced by the live
+  // state (listening / working / speaking) the moment a conversation starts.
+  const pill = $('voice-pill');
+  pill.innerHTML = '<span class="dot"></span>voice ready';
+  pill.className = 'pill on';
+})();
+</script>
+</body>
+</html>

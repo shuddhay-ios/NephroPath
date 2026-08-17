@@ -1,0 +1,46 @@
+
+property loadGetterSetterAsProperties "true"
+property origin "xom:/dialysis-modality-recommendation-process-rules//dialysis-modality-recommendation-process-xom"
+property uuid "7330ed68-24bc-5784-b040-2b3591211881"
+package com.rules.xom.dialysismodalityrecommendationprocess;
+
+public class DialysisDecision
+{
+    public boolean approved;
+    public java.util.List messages domain 0,* class string;
+    public string rationale;
+    public com.rules.xom.dialysismodalityrecommendationprocess.Modality alternativeModality;
+    public com.rules.xom.dialysismodalityrecommendationprocess.Modality recommendedModality;
+    public java.util.List rejectionReasons domain 0,* class string;
+    public boolean requiresEducationSession;
+    public DialysisDecision();
+    public void addMessage(string arg);
+    public void addRejectionReason(string arg);
+    public void reject(string arg);
+}
+
+public class PatientAssessment
+{
+    public boolean abdominalContraindication;
+    public boolean caregiver;
+    public boolean dexterity;
+    public double egfr;
+    public boolean homeSuitableForHHD;
+    public boolean homeSuitableForPD;
+    public com.rules.xom.dialysismodalityrecommendationprocess.Modality preferredModality;
+    public boolean symptoms;
+    public PatientAssessment();
+}
+
+public final class Modality
+        extends java.lang.Enum
+{
+    domain {static PD, static HHD, static ICHD, static NONE}
+    public static final readonly com.rules.xom.dialysismodalityrecommendationprocess.Modality HHD;
+    public static final readonly com.rules.xom.dialysismodalityrecommendationprocess.Modality ICHD;
+    public static final readonly com.rules.xom.dialysismodalityrecommendationprocess.Modality NONE;
+    public static final readonly com.rules.xom.dialysismodalityrecommendationprocess.Modality PD;
+    public static com.rules.xom.dialysismodalityrecommendationprocess.Modality valueOf(string arg);
+    public static com.rules.xom.dialysismodalityrecommendationprocess.Modality[] values();
+}
+
