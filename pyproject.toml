@@ -13,6 +13,20 @@ dependencies = [
     "requests>=2.32",
     "python-dotenv>=1",
     "fpdf2>=2.8",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    # No import of this appears directly — FastAPI's UploadFile needs it at
+    # runtime to parse multipart form uploads (the intake report upload).
+    "python-multipart>=0.0.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    # Pulled in transitively by fastapi.testclient (Starlette's TestClient),
+    # used in tests/test_api_routes.py. Declared explicitly so a lockfile
+    # resolve doesn't silently drop it.
+    "httpx>=0.27",
 ]
 
 [build-system]
@@ -21,6 +35,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/nephropath"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120

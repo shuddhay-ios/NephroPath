@@ -1,0 +1,24 @@
+name: Tests
+
+# Runs on every push and pull request, so a broken change surfaces on GitHub
+# immediately — not the next time someone happens to run pytest by hand.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies (app + dev group)
+        run: uv sync --all-groups
+
+      - name: Run tests
+        run: uv run pytest -v
