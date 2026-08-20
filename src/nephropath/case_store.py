@@ -80,6 +80,19 @@ class Case(BaseModel):
         return f"{name} ({self.mrn})" if self.mrn else name
 
     @property
+    def filed_on(self) -> str:
+        """A human-readable filing date: 'Aug 15, 2026'.
+
+        Exists so a disambiguation message has something REAL to tell two
+        same-named patients apart with, instead of nothing — which is what
+        used to make DocBot invent a date rather than admit it didn't have one.
+        """
+        try:
+            return datetime.fromisoformat(self.created_at).strftime("%b %d, %Y")
+        except ValueError:
+            return self.created_at
+
+    @property
     def summary_line(self) -> str:
         """One line for a list view."""
         egfr = self.assessment.egfr
@@ -128,6 +141,37 @@ def _tokens(text: str | None) -> set[str]:
     return {word for word in re.split(r"[^a-z0-9]+", (text or "").lower()) if len(word) > 2}
 
 
+def find_candidates(query: str) -> list[Case]:
+    """Every case a name/record-number query could plausibly mean.
+
+    find_case() collapses this to a single confident match or nothing; this
+    exposes the raw ambiguous set so a caller building a disambiguation message
+    can tell the doctor what actually distinguishes them — filed date, case id —
+    instead of two identical-looking names and nothing else. That "nothing else"
+    is what used to make DocBot invent a date rather than admit it had none.
+
+    Does not match on exact case id / record number — those are already
+    unambiguous by construction, so find_case() handles them directly.
+    """
+    wanted = _tokens((query or "").strip().lower())
+    if not wanted:
+        return []
+
+    cases = load_cases()
+
+    def case_tokens(case: Case) -> set[str]:
+        return _tokens(case.patient_name) | _tokens(case.mrn)
+
+    # Every word accounted for: "tolu bakare" against {bakare, tolu}. Strict, so
+    # it cannot be dragged onto a patient who merely shares a first name.
+    strict = [c for c in cases if wanted <= case_tokens(c)]
+    if strict:
+        return strict
+
+    # Nothing matched strictly — fall back to a partial hit ("the bakare one").
+    return [c for c in cases if wanted & case_tokens(c)]
+
+
 def find_case(query: str) -> Case | None:
     """Find a case the way a person would ask for one.
 
@@ -139,32 +183,16 @@ def find_case(query: str) -> Case | None:
     Returns None when the query is ambiguous or matches nothing. That is the
     important half: putting the wrong patient on a doctor's screen is far worse
     than admitting you did not understand, so anything short of a single
-    unambiguous match refuses.
+    unambiguous match refuses. Use find_candidates() to see what the ambiguity
+    actually is.
     """
     needle = (query or "").strip().lower()
     if not needle:
         return None
 
-    cases = load_cases()
-
-    for case in cases:  # exact id or record number first
+    for case in load_cases():  # exact id or record number first
         if needle == case.case_id.lower() or (case.mrn and needle == case.mrn.lower()):
             return case
 
-    wanted = _tokens(needle)
-    if not wanted:
-        return None
-
-    def case_tokens(case: Case) -> set[str]:
-        return _tokens(case.patient_name) | _tokens(case.mrn)
-
-    # Every word accounted for: "tolu bakare" against {bakare, tolu}. Strict, so
-    # it cannot be dragged onto a patient who merely shares a first name.
-    strict = [c for c in cases if wanted <= case_tokens(c)]
-    if len(strict) == 1:
-        return strict[0]
-
-    # Nothing matched strictly — allow a partial hit ("the bakare one"), but only
-    # when exactly one patient is implicated.
-    loose = [c for c in cases if wanted & case_tokens(c)]
-    return loose[0] if len(loose) == 1 else None
+    candidates = find_candidates(query)
+    return candidates[0] if len(candidates) == 1 else None

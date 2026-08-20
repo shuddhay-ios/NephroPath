@@ -12,14 +12,22 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from nephropath import api
-from nephropath.case_store import Case
+from nephropath import api, case_store
+from nephropath.case_store import Case, save_case
 from nephropath.engine_client import DialysisDecision, PatientAssessment
 
 
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(api.create_app())
+
+
+@pytest.fixture
+def isolated_store(tmp_path, monkeypatch):
+    """Redirect the case store to a scratch file so a test can seed/file cases
+    without touching data/cases.json — the real, persistent worklist."""
+    monkeypatch.setattr(case_store, "STORE_PATH", tmp_path / "cases.json")
+    return tmp_path
 
 
 @pytest.fixture
@@ -91,3 +99,72 @@ def test_voice_config_reports_availability(client):
     r = client.get("/api/voice/config")
     assert r.status_code == 200
     assert "available" in r.json()
+
+
+def _seed(mrn: str, egfr: float = 17, reviewed: bool = False) -> Case:
+    case = Case(
+        patient_name="HARPER, JOAN M",
+        mrn=mrn,
+        assessment=PatientAssessment(egfr=egfr, symptoms=False),
+        decision=DialysisDecision(approved=False, recommendedModality="NONE"),
+    )
+    if reviewed:
+        case.clinician_decision = "NONE"
+    return save_case(case)
+
+
+def test_ambiguous_lookup_offers_real_facts_not_invented_ones(client, isolated_store):
+    """Two same-named patients used to come back identical, which is what led
+    DocBot to invent a distinguishing date. The tool must now hand back the
+    real filed date and case id for each match instead."""
+    first = _seed("MRN 1111")
+    second = _seed("MRN 2222")
+
+    r = client.post("/api/tools", json={"name": "show_patient_report", "arguments": {"patient": "Joan Harper"}})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["found"] is False
+    # Both real case ids must be present — nothing fabricated stands in for them.
+    assert first.case_id in body["note"]
+    assert second.case_id in body["note"]
+    assert first.filed_on in body["note"]
+
+
+def test_second_upload_same_mrn_is_flagged_before_filing(client, isolated_store):
+    _seed("MRN 4471982")
+
+    r = client.post(
+        "/api/intake/decide",
+        json={"patient_name": "HARPER, JOAN M", "mrn": "MRN 4471982", "assessment": {"egfr": 17}},
+    )
+    assert r.status_code == 409
+    detail = r.json()["detail"]
+    assert detail["reason"] == "duplicate_mrn_pending"
+    assert "existing_case_id" in detail
+
+
+def test_duplicate_mrn_does_not_block_a_reviewed_patients_return_visit(client, isolated_store, monkeypatch):
+    _seed("MRN 4471982", reviewed=True)
+    monkeypatch.setattr(api, "decide", lambda assessment: DialysisDecision(approved=True, recommendedModality="PD"))
+
+    r = client.post(
+        "/api/intake/decide",
+        json={"patient_name": "HARPER, JOAN M", "mrn": "MRN 4471982", "assessment": {"egfr": 12}},
+    )
+    assert r.status_code == 200
+
+
+def test_confirm_duplicate_files_anyway(client, isolated_store, monkeypatch):
+    _seed("MRN 4471982")
+    monkeypatch.setattr(api, "decide", lambda assessment: DialysisDecision(approved=True, recommendedModality="PD"))
+
+    r = client.post(
+        "/api/intake/decide",
+        json={
+            "patient_name": "HARPER, JOAN M",
+            "mrn": "MRN 4471982",
+            "assessment": {"egfr": 12},
+            "confirm_duplicate": True,
+        },
+    )
+    assert r.status_code == 200
