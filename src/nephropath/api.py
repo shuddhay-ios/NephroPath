@@ -31,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from nephropath import spoken_check, voice_agent
-from nephropath.case_store import Case, find_case, get_case, load_cases, save_case
+from nephropath.case_store import Case, find_candidates, find_case, get_case, load_cases, save_case
 from nephropath.config import ELEVENLABS_AGENT_ID, ELEVENLABS_API_KEY, PROJECT_ROOT
 from nephropath.engine_client import EngineUnavailableError, PatientAssessment, decide
 from nephropath.lab_report import extract_from_pdf, read_pdf_text
@@ -156,15 +156,26 @@ def tool_show_patient_report(patient: str) -> dict:
     """Put a patient's report and decision on the doctor's screen."""
     case = find_case(patient)
     if case is None:
-        available = [c.label for c in load_cases()]
         screen.log_tool("show_patient_report", f"no unique match for {patient!r}")
-        return {
-            "found": False,
-            "note": (
-                f"No single case matches '{patient}'. Ask which patient they mean. "
+        candidates = find_candidates(patient)
+        if len(candidates) > 1:
+            # Real distinguishing facts only — filed date and case id, both from
+            # the record itself. This is deliberate: two same-named patients used
+            # to come back as identical labels with nothing to tell them apart,
+            # which is exactly what led DocBot to invent a month rather than
+            # admit it had no way to distinguish them.
+            options = "; ".join(f"{c.label}, filed {c.filed_on}, case {c.case_id}" for c in candidates)
+            note = (
+                f"More than one case matches '{patient}': {options}. "
+                "Ask the doctor which one, and use the case id to pull up that exact one."
+            )
+        else:
+            available = [c.label for c in load_cases()]
+            note = (
+                f"No case matches '{patient}'. Ask which patient they mean. "
                 f"Available: {', '.join(available) if available else 'none — no cases have been assessed yet'}."
-            ),
-        }
+            )
+        return {"found": False, "note": note}
 
     screen.show(case)
     screen.log_tool("show_patient_report", case.label)
@@ -357,6 +368,11 @@ class IntakeDecision(BaseModel):
     assessment: PatientAssessment
     report_text: str | None = None
     report_filename: str | None = None
+    # Set when the nurse has already seen the duplicate-MRN warning and chose to
+    # file anyway (a genuine repeat assessment). False on the first attempt, so
+    # the same PDF uploaded twice by mistake gets caught before it becomes two
+    # look-alike pending cases with nothing to tell them apart.
+    confirm_duplicate: bool = False
 
 
 _SPOKEN = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
@@ -665,6 +681,29 @@ def create_app() -> FastAPI:
                 status_code=422,
                 detail="A case needs a patient name or record number. Read a report, or type one in.",
             )
+
+        mrn = (payload.mrn or "").strip()
+        if mrn and not payload.confirm_duplicate:
+            # Same MRN, still awaiting review: almost always the same report
+            # uploaded twice, not two visits. A reviewed case is left alone —
+            # re-assessing a real patient later is legitimate and should not be
+            # blocked by their own history.
+            pending = next(
+                (c for c in load_cases() if c.mrn and c.mrn.strip().lower() == mrn.lower() and not c.is_reviewed),
+                None,
+            )
+            if pending is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "reason": "duplicate_mrn_pending",
+                        "message": (
+                            f"{pending.label} is already waiting for review, filed {pending.filed_on}. "
+                            "File this as a new case anyway?"
+                        ),
+                        "existing_case_id": pending.case_id,
+                    },
+                )
 
         try:
             decision = decide(payload.assessment)

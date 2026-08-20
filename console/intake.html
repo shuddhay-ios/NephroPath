@@ -381,44 +381,67 @@ $('run').onclick = async () => {
     return;
   }
 
+  const payload = (confirmDuplicate) => ({
+    patient_name: str('patient_name'),
+    mrn: str('mrn'),
+    lab_values: {
+      'creatinine (mg/dL)': num('creatinine'),
+      'potassium (mmol/L)': num('potassium'),
+      'HbA1c (%)': num('hba1c'),
+      'hemoglobin (g/dL)': num('hemoglobin'),
+    },
+    assessment: {
+      egfr: num('egfr'),
+      symptoms: toggled('symptoms'),
+      abdominal_contraindication: toggled('abdominal_contraindication'),
+      home_suitable_for_pd: toggled('home_suitable_for_pd'),
+      home_suitable_for_hhd: toggled('home_suitable_for_hhd'),
+      caregiver: toggled('caregiver'),
+      dexterity: toggled('dexterity'),
+      preferred_modality: state.preference || null,
+      past_surgeries: str('past_surgeries'),
+      blood_pressure: str('blood_pressure'),
+      cardiac_history: str('cardiac_history'),
+      diabetes: toggled('diabetes'),
+    },
+    report_text: state.report_text,
+    report_filename: state.filename,
+    confirm_duplicate: confirmDuplicate,
+  });
+
+  const submit = (confirmDuplicate) =>
+    fetch('/api/intake/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload(confirmDuplicate)),
+    });
+
   button.disabled = true;
   button.textContent = 'running…';
   try {
-    const r = await fetch('/api/intake/decide', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        patient_name: str('patient_name'),
-        mrn: str('mrn'),
-        lab_values: {
-          'creatinine (mg/dL)': num('creatinine'),
-          'potassium (mmol/L)': num('potassium'),
-          'HbA1c (%)': num('hba1c'),
-          'hemoglobin (g/dL)': num('hemoglobin'),
-        },
-        assessment: {
-          egfr: num('egfr'),
-          symptoms: toggled('symptoms'),
-          abdominal_contraindication: toggled('abdominal_contraindication'),
-          home_suitable_for_pd: toggled('home_suitable_for_pd'),
-          home_suitable_for_hhd: toggled('home_suitable_for_hhd'),
-          caregiver: toggled('caregiver'),
-          dexterity: toggled('dexterity'),
-          preferred_modality: state.preference || null,
-          past_surgeries: str('past_surgeries'),
-          blood_pressure: str('blood_pressure'),
-          cardiac_history: str('cardiac_history'),
-          diabetes: toggled('diabetes'),
-        },
-        report_text: state.report_text,
-        report_filename: state.filename,
-      }),
-    });
+    let r = await submit(false);
+
+    if (r.status === 409) {
+      const err = await r.json().catch(() => ({}));
+      const detail = err.detail || {};
+      if (detail.reason === 'duplicate_mrn_pending') {
+        // A real repeat visit is legitimate — this only blocks the accidental
+        // "uploaded the same report twice" case, so the nurse decides, once,
+        // with the actual pending case named rather than filing silently.
+        const proceed = confirm(`${detail.message}\n\nClick OK to file as a new case, Cancel to stop.`);
+        if (!proceed) {
+          $('verdict').innerHTML = `<p class="await"><b>Not filed.</b><br />${esc(detail.message)}</p>`;
+          return;
+        }
+        r = await submit(true);
+      }
+    }
 
     if (!r.ok) {
       const err = await r.json().catch(() => ({}));
+      const message = typeof err.detail === 'string' ? err.detail : (err.detail && err.detail.message) || r.statusText;
       $('verdict').innerHTML =
-        `<p class="await"><b>Engine unavailable.</b><br />${esc(err.detail || r.statusText)}</p>`;
+        `<p class="await"><b>Engine unavailable.</b><br />${esc(message)}</p>`;
       return;
     }
     renderVerdict(await r.json());
